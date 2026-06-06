@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bé Học Toán Phạm Vi 10</title>
+    <style>
+        :root {
+            --primary-color: #ff4757;
+            --secondary-color: #2ed573;
+            --accent-color: #ffa502;
+            --bg-color: #f1f2f6;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .game-card {
+            background: white;
+            border-radius: 25px;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 480px;
+            text-align: center;
+            border: 5px solid #ffde6a;
+            box-sizing: border-box;
+        }
+        h1 { color: #ff4757; font-size: 22px; margin: 0 0 10px 0; }
+        .score-board { font-size: 18px; font-weight: bold; color: #57606f; margin-bottom: 15px; }
+        .question-box {
+            background: #ffeaa7;
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 22px;
+            font-weight: bold;
+            color: #2d3436;
+            margin-bottom: 15px;
+            min-height: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .visual-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            min-height: 100px;
+            margin-bottom: 20px;
+            background: #fcfcfc;
+            border-radius: 15px;
+            padding: 10px;
+            border: 2px dashed #ced6e0;
+        }
+        .side-box {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-content: center;
+            gap: 5px;
+            width: 45%;
+            min-height: 80px;
+        }
+        .vs-sign { font-size: 24px; font-weight: bold; color: #ff4757; }
+        .item-emoji {
+            font-size: 32px;
+            animation: pop 0.3s ease-out;
+        }
+        @keyframes pop {
+            0% { transform: scale(0); }
+            100% { transform: scale(1); }
+        }
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        .btn-ans {
+            background: white;
+            border: 3px solid #ced6e0;
+            border-radius: 15px;
+            padding: 14px;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.1s;
+            box-shadow: 0 5px 0 #ced6e0;
+            color: #2f3542;
+        }
+        .btn-ans:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+        .btn-compare {
+            border-color: var(--accent-color);
+            box-shadow: 0 5px 0 #eccc68;
+            font-size: 30px;
+        }
+        .btn-math {
+            border-color: var(--secondary-color);
+            box-shadow: 0 5px 0 #26af5f;
+        }
+        .feedback-msg {
+            font-size: 22px;
+            font-weight: bold;
+            margin-top: 15px;
+            height: 30px;
+        }
+        .txt-correct { color: var(--secondary-color); }
+        .txt-wrong { color: var(--primary-color); }
+    </style>
+</head>
+<body>
+
+    <div class="game-card">
+        <h1>🐱 TOÁN THÔNG MINH PHẠM VI 10 🐻</h1>
+        <div class="score-board">Điểm của bé: <span id="score-val">0</span> ⭐</div>
+        
+        <div id="quest-text" class="question-box">Đang chuẩn bị bài học...</div>
+        
+        <div id="visual-zone" class="visual-area"></div>
+        
+        <div id="options-zone" class="options-grid"></div>
+        
+        <div id="feedback-zone" class="feedback-msg"></div>
+    </div>
+
+    <script>
+        // Tạo âm thanh tự động không cần file bên ngoài
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        function triggerSound(isRight) {
+            const osc = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            if (isRight) {
+                osc.frequency.setValueAtTime(587.33, audioContext.currentTime); // D5
+                osc.frequency.setValueAtTime(880, audioContext.currentTime + 0.08); // A5
+                gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                osc.start(); osc.stop(audioContext.currentTime + 0.25);
+            } else {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(130.81, audioContext.currentTime); // C3
+                osc.frequency.linearRampToValueAtTime(90, audioContext.currentTime + 0.25);
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                osc.start(); osc.stop(audioContext.currentTime + 0.25);
+            }
+        }
+
+        const emojiPool = ['🍎', '🐳', '🥕', '🐝', '🎈', '🍦', '🐣', '🐼', '🍓', '🚗'];
+        let score = 0;
+        let rightAnswer = null;
+
+        function initNewQuestion() {
+            document.getElementById('feedback-zone').innerHTML = '';
+            const visualZone = document.getElementById('visual-zone');
+            const optionsZone = document.getElementById('options-zone');
+            visualZone.innerHTML = '';
+            optionsZone.innerHTML = '';
+            
+            const randomEmoji = emojiPool[Math.floor(Math.random() * emojiPool.length)];
+            // Ngẫu nhiên chọn 1 trong 3 dạng bài: 0 (So sánh), 1 (Cộng trừ), 2 (Điền số tiếp theo)
+            const mode = Math.floor(Math.random() * 3);
+
+            if (mode === 0) {
+                // ------ DẠNG 1: SO SÁNH LỚN BÉ VÀO PHẠM VI 10 ------
+                document.getElementById('quest-text').innerText = "Bé hãy điền dấu >, < hoặc = thích hợp:";
+                
+                let numL = Math.floor(Math.random() * 10) + 1;
+                let numR = Math.floor(Math.random() * 10) + 1;
+                
+                if (numL > numR) rightAnswer = '>';
+                else if (numL < numR) rightAnswer = '<';
+                else rightAnswer = '=';
+
+                // Tạo giao diện 2 bên hình ảnh để bé so sánh
+                let leftHtml = `<div class="side-box">`;
+                for(let i=0; i<numL; i++) leftHtml += `<span class="item-emoji">${randomEmoji}</span>`;
+                leftHtml += `</div>`;
+
+                let rightHtml = `<div class="side-box">`;
+                for(let i=0; i<numR; i++) rightHtml += `<span class="item-emoji">${randomEmoji}</span>`;
+                rightHtml += `</div>`;
+
+                visualZone.innerHTML = leftHtml + `<div class="vs-sign">❓</div>` + rightHtml;
+
+                // Các nút lựa chọn dấu
+                const signs = ['>', '<', '='];
+                optionsZone.style.gridTemplateColumns = 'repeat(3, 1fr)';
+                signs.forEach(s => {
+                    optionsZone.innerHTML += `<button class="btn-ans btn-compare" onclick="verifyAns('${s}')">${s}</button>`;
+                });
+
+            } else if (mode === 1) {
+                // ------ DẠNG 2: CỘNG TRỪ PHẠM VI 10 ------
+                optionsZone.style.gridTemplateColumns = 'repeat(2, 1fr)';
+                let isPlus = Math.random() > 0.5;
+                let n1, n2;
+
+                if (isPlus) {
+                    rightAnswer = Math.floor(Math.random() * 9) + 2; // Kết quả từ 2 -> 10
+                    n1 = Math.floor(Math.random() * (rightAnswer - 1)) + 1;
+                    n2 = rightAnswer - n1;
+                    document.getElementById('quest-text').innerText = `Phép tính: ${n1} + ${n2} = ?`;
+                } else {
+                    n1 = Math.floor(Math.random() * 9) + 2; // Số bị trừ từ 2 -> 10
+                    n2 = Math.floor(Math.random() * (n1 - 1)) + 1;
+                    rightAnswer = n1 - n2;
+                    document.getElementById('quest-text').innerText = `Phép tính: ${n1} - ${n2} = ?`;
+                }
+
+                // Hiển thị hình ảnh minh họa phép tính
+                let imgHtml = `<div>`;
+                for(let i=0; i<n1; i++) imgHtml += `<span class="item-emoji">${randomEmoji}</span>`;
+                imgHtml += ` <b style="font-size:24px;color:#ff4757">${isPlus?'+':'-'}</b> `;
+                for(let i=0; i<n2; i++) imgHtml += `<span class="item-emoji">${randomEmoji}</span>`;
+                imgHtml += `</div>`;
+                visualZone.innerHTML = imgHtml;
+
+                buildNumberOptions(rightAnswer);
+
+            } else {
+                // ------ DẠNG 3: ĐIỀN SỐ TIẾP THEO (TÌM SỐ LIỀN SAU) ------
+                optionsZone.style.gridTemplateColumns = 'repeat(2, 1fr)';
+                let startNum = Math.floor(Math.random() * 8) + 1; // Từ 1 đến 8
+                rightAnswer = startNum + 1;
+
+                document.getElementById('quest-text').innerText = `Bé tìm số tiếp theo điền vào chỗ trống:`;
+                
+                // Hiển thị chuỗi số dưới dạng các ô bóng bóng xinh xắn
+                visualZone.innerHTML = `
+                    <div style="font-size: 28px; font-weight: bold; letter-spacing: 5px;">
+                        <span>${startNum}</span> → <span style="color:var(--primary-color); border-bottom: 3px dashed; padding: 0 10px;">?</span>
+                    </div>
+                `;
+                
+                buildNumberOptions(rightAnswer);
+            }
+        }
+
+        // Tạo 4 lựa chọn số ngẫu nhiên không trùng nhau
+        function buildNumberOptions(correct) {
+            let options = [correct];
+            while (options.length < 4) {
+                let wrong = Math.floor(Math.random() * 11); // Tầm từ 0 đến 10
+                if (!options.includes(wrong)) options.push(wrong);
+            }
+            options.sort(() => Math.random() - 0.5);
+
+            const optionsZone = document.getElementById('options-zone');
+            options.forEach(num => {
+                optionsZone.innerHTML += `<button class="btn-ans btn-math" onclick="verifyAns(${num})">${num}</button>`;
+            });
+        }
+
+        // Kiểm tra kết quả bé chọn
+        function verifyAns(selected) {
+            if (selected === rightAnswer) {
+                triggerSound(true);
+                score += 10;
+                document.getElementById('score-val').innerText = score;
+                document.getElementById('feedback-zone').innerHTML = '<span class="txt-correct">🎈 Xuất sắc! Bé làm đúng rồi! 🎉</span>';
+                setTimeout(initNewQuestion, 1600);
+            } else {
+                triggerSound(false);
+                document.getElementById('feedback-zone').innerHTML = '<span class="txt-wrong"> Thử lại lần nữa xem sao bé nhé! 💪</span>';
+            }
+        }
+
+        // Khởi động khi mở trang
+        window.onload = initNewQuestion;
+    </script>
+</body>
+</html>
